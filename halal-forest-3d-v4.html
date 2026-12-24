@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1712">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Халяльный лес">
+<title>Халяльный лес — 3D</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1712'/%3E%3Cpolygon points='32,8 14,34 24,34 10,52 54,52 40,34 50,34' fill='%232e8b57'/%3E%3Crect x='28' y='50' width='8' height='8' fill='%237a4b2a'/%3E%3Ccircle cx='48' cy='16' r='6' fill='%23f6e27f'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1712'/%3E%3Cpolygon points='32,8 14,34 24,34 10,52 54,52 40,34 50,34' fill='%232e8b57'/%3E%3Crect x='28' y='50' width='8' height='8' fill='%237a4b2a'/%3E%3Ccircle cx='48' cy='16' r='6' fill='%23f6e27f'/%3E%3C/svg%3E">
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: rgba(150, 223, 145, 0.25);
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0d1712;
+    color: #f3f7ee;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  canvas#view {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    touch-action: none;
+    z-index: 1;
+  }
+  button {
+    touch-action: manipulation;
+    cursor: pointer;
+    font-family: inherit;
+    color: inherit;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .topbar {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    z-index: 40;
+  }
+  .top-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .pill {
+    background: rgba(12, 23, 17, 0.9);
+    border: 2px solid #598c66;
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #e8f5df;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+  }
+  .pill-btn {
+    background: rgba(25, 48, 34, 0.95);
+    border-color: #8fd18b;
+  }
+  .pill-install {
+    background: rgba(58, 44, 15, 0.95);
+    border-color: #f5c451;
+    color: #fff2c2;
+  }
+  .controls {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    z-index: 30;
+    pointer-events: none;
+  }
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(3, 52px);
+    gap: 4px;
+    pointer-events: auto;
+  }
+  .pad-btn {
+    background: rgba(14, 26, 19, 0.85);
+    border: 2px solid #6ba878;
+    border-radius: 12px;
+    font-size: 20px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+  }
+  .pad-btn.active {
+    background: rgba(56, 112, 71, 0.95);
+    border-color: #c8f7c5;
+  }
+  .pad-empty {
+    pointer-events: none;
+  }
+  .talk-btn {
+    pointer-events: auto;
+    min-width: 118px;
+    min-height: 62px;
+    padding: 10px 16px;
+    border-radius: 16px;
+    border: 3px solid #9be096;
+    background: rgba(27, 62, 39, 0.94);
+    font-size: 15px;
+    font-weight: 800;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+  }
+  .talk-btn:disabled {
+    opacity: 0.45;
+    border-color: #4d6b53;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(7, 13, 10, 0.86);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 80;
+  }
+  .overlay.hidden {
+    display: none;
+  }
+  .card {
+    width: 100%;
+    max-width: 390px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: #13221a;
+    border: 3px solid #7fc282;
+    border-radius: 16px;
+    padding: 18px 16px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+  }
+  .card h1 {
+    font-size: 22px;
+    margin-bottom: 6px;
+    color: #d6f9ce;
+  }
+  .card h2 {
+    font-size: 18px;
+    margin-bottom: 8px;
+    color: #ffe89e;
+  }
+  .card p, .card li {
+    font-size: 14px;
+    line-height: 1.42;
+    color: #e3eee0;
+  }
+  .card ol {
+    padding-left: 18px;
+    margin: 8px 0 12px;
+  }
+  .card li {
+    margin-bottom: 6px;
+  }
+  .btn-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .big-btn {
+    width: 100%;
+    padding: 13px 14px;
+    border-radius: 12px;
+    border: 2px solid #96df91;
+    background: #245435;
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .big-btn.gold {
+    background: #4e3b14;
+    border-color: #f5c451;
+    color: #fff3c7;
+  }
+  .big-btn.ghost {
+    background: #182b21;
+    border-color: #5b8264;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin: 10px 0 6px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 8px 6px;
+    border-radius: 10px;
+    border: 2px solid #4e7356;
+    background: #17281f;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .tab-btn.active {
+    border-color: #f5c451;
+    background: #3d2f12;
+    color: #fff2c2;
+  }
+  .note {
+    font-size: 12px;
+    color: #b7ceb5;
+    margin-top: 6px;
+    background: rgba(0, 0, 0, 0.25);
+    padding: 8px 10px;
+    border-radius: 8px;
+  }
+  .dialog-box {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    background: rgba(14, 25, 19, 0.96);
+    border: 3px solid #96df91;
+    border-radius: 16px;
+    padding: 12px;
+    z-index: 60;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .dialog-box.hidden {
+    display: none;
+  }
+  canvas#portrait {
+    width: 68px;
+    height: 68px;
+    flex-shrink: 0;
+    border: 2px solid #79b87a;
+    border-radius: 10px;
+    background: #1f3327;
+    image-rendering: pixelated;
+  }
+  .dialog-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .dialog-name {
+    font-size: 14px;
+    font-weight: 800;
+    color: #ffe89e;
+    margin-bottom: 4px;
+  }
+  .dialog-text {
+    font-size: 14px;
+    line-height: 1.38;
+    margin-bottom: 8px;
+  }
+  .dialog-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .choice-btn {
+    padding: 8px 12px;
+    border-radius: 9px;
+    border: 2px solid #7ec47b;
+    background: #224b31;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .hint-banner {
+    position: fixed;
+    top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+    left: 10px;
+    right: 10px;
+    background: rgba(48, 36, 12, 0.95);
+    border: 2px solid #f5c451;
+    border-radius: 12px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 39;
+    font-size: 12px;
+    color: #fff2c2;
+  }
+  .hint-banner.hidden {
+    display: none;
+  }
+  .hint-banner-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .hidden {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div class="topbar">
+  <div class="pill" id="hud">Кассеты: 0/3</div>
+  <div class="top-actions">
+    <button class="pill pill-install" type="button" onclick="window.hfOpenInstall()">На экран</button>
+    <button class="pill pill-btn" type="button" onclick="window.hfDownload()">Скачать</button>
+  </div>
+</div>
+
+<div class="hint-banner hidden" id="installBanner">
+  <span>Добавь игру на экран телефона, чтобы запускать как приложение</span>
+  <div class="hint-banner-actions">
+    <button class="pill pill-install" type="button" onclick="window.hfOpenInstall()">Как?</button>
+    <button class="pill" type="button" onclick="window.hfHideBanner()">×</button>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="dpad">
+    <div class="pad-empty"></div>
+    <button class="pad-btn" data-dir="up" type="button">▲</button>
+    <div class="pad-empty"></div>
+    <button class="pad-btn" data-dir="left" type="button">◄</button>
+    <div class="pad-empty"></div>
+    <button class="pad-btn" data-dir="right" type="button">►</button>
+    <div class="pad-empty"></div>
+    <button class="pad-btn" data-dir="down" type="button">▼</button>
+    <div class="pad-empty"></div>
+  </div>
+  <button class="talk-btn" id="btnTalk" type="button" onclick="window.hfTalk()" disabled>Поговорить</button>
+</div>
+
+<div class="dialog-box hidden" id="dialogBox">
+  <canvas id="portrait" width="16" height="16"></canvas>
+  <div class="dialog-body">
+    <div class="dialog-name" id="dialogName"></div>
+    <div class="dialog-text" id="dialogText"></div>
+    <div class="dialog-choices">
+      <button class="choice-btn" type="button" onclick="window.hfCloseDialog()">Дальше</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <div class="card">
+    <h1>Халяльный лес (3D)</h1>
+    <p>Ночная поляна, костёр, друзья с пиксельными лицами и три потерянные кассеты с вашими «фильмами».</p>
+    <div class="btn-row">
+      <button class="big-btn" type="button" onclick="window.hfStart()">Играть</button>
+      <button class="big-btn gold" type="button" onclick="window.hfOpenInstall()">Добавить на главный экран</button>
+      <button class="big-btn ghost" type="button" onclick="window.hfDownload()">Скачать файл index.html</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="installOverlay">
+  <div class="card">
+    <h2>Как добавить игру на экран</h2>
+    <p>Открой игру в обычном браузере и закрепи иконку на рабочем столе — при обновлениях она обновится сама.</p>
+    <div class="btn-row hidden" id="nativeInstallWrap">
+      <button class="big-btn gold" type="button" onclick="window.hfNativeInstall()">Установить иконку сейчас</button>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabAndroid" type="button" onclick="window.hfTab('android')">Android</button>
+      <button class="tab-btn" id="tabIphone" type="button" onclick="window.hfTab('iphone')">iPhone</button>
+      <button class="tab-btn" id="tabPc" type="button" onclick="window.hfTab('pc')">ПК</button>
+    </div>
+    <div id="guideAndroid">
+      <ol>
+        <li>Если ссылка открылась внутри Telegram, VK или приложения «Яндекс — с Алисой», нажми меню <b>⋮</b> и выбери <b>Открыть в Chrome</b>.</li>
+        <li>В Chrome нажми <b>⋮</b> справа вверху → <b>Добавить на главный экран</b> → <b>Создать ярлык</b> → <b>Добавить</b>.</li>
+      </ol>
+      <div class="note">На Xiaomi / Redmi: если иконка не появилась, включи <b>Настройки → Приложения → Все приложения → Chrome → Другие разрешения → Ярлыки рабочего стола</b>.</div>
+    </div>
+    <div id="guideIphone" class="hidden">
+      <ol>
+        <li>Открой ссылку именно в браузере <b>Safari</b>.</li>
+        <li>Нажми кнопку <b>Поделиться</b> (квадрат со стрелкой вверх) внизу экрана.</li>
+        <li>Пролистай вниз, выбери <b>На экран «Домой»</b> и нажми <b>Добавить</b>.</li>
+      </ol>
+    </div>
+    <div id="guidePc" class="hidden">
+      <ol>
+        <li>Скопируй адрес этой страницы из адресной строки браузера.</li>
+        <li>На рабочем столе нажми правой кнопкой → <b>Создать → Ярлык</b>, вставь ссылку и назови ярлык <b>Халяльный лес</b>.</li>
+      </ol>
+    </div>
+    <div class="btn-row">
+      <button class="big-btn" id="btnCopyLink" type="button" onclick="window.hfCopyLink()">Скопировать ссылку на игру</button>
+      <button class="big-btn ghost" type="button" onclick="window.hfCloseInstall()">Понятно, закрыть</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.hfStart = function () {
+  var el = document.getElementById("startOverlay");
+  if (el) el.classList.add("hidden");
+};
+
+window.hfOpenInstall = function () {
+  var el = document.getElementById("installOverlay");
+  if (el) el.classList.remove("hidden");
+};
+
+window.hfCloseInstall = function () {
+  var el = document.getElementById("installOverlay");
+  if (el) el.classList.add("hidden");
+};
+
+window.hfHideBanner = function () {
+  var el = document.getElementById("installBanner");
+  if (el) el.classList.add("hidden");
+  try { localStorage.setItem("hf_hide_banner", "1"); } catch (e) {}
+};
+
+window.hfTab = function (os) {
+  var map = { android: "tabAndroid", iphone: "tabIphone", pc: "tabPc" };
+  var gmap = { android: "guideAndroid", iphone: "guideIphone", pc: "guidePc" };
+  for (var k in map) {
+    var t = document.getElementById(map[k]);
+    var g = document.getElementById(gmap[k]);
+    if (t) t.classList.toggle("active", k === os);
+    if (g) g.classList.toggle("hidden", k !== os);
+  }
+};
+
+window.hfCopyLink = function () {
+  var btn = document.getElementById("btnCopyLink");
+  var url = String(location.href || "").split("#")[0];
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(function () {
+      if (btn) btn.textContent = "Ссылка скопирована!";
+      setTimeout(function () {
+        if (btn) btn.textContent = "Скопировать ссылку на игру";
+      }, 1800);
+    }).catch(function () {
+      if (btn) btn.textContent = url;
+    });
+  } else if (btn) {
+    btn.textContent = url;
+  }
+};
+
+window.hfDownload = function () {
+  try {
+    var htmlSource = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+    var blob = new Blob([htmlSource], { type: "text/html;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "index.html";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 300);
+  } catch (e) {}
+};
+
+var deferredPrompt = null;
+window.hfNativeInstall = function () {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.finally(function () {
+    deferredPrompt = null;
+    var w = document.getElementById("nativeInstallWrap");
+    if (w) w.classList.add("hidden");
+  });
+};
+
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  var w = document.getElementById("nativeInstallWrap");
+  if (w) w.classList.remove("hidden");
+});
+
+try {
+  var ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    window.hfTab("iphone");
+  } else if (/Android/i.test(ua)) {
+    window.hfTab("android");
+  } else {
+    window.hfTab("pc");
+  }
+} catch (e) {}
+
+try {
+  var isStandalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  var hiddenBanner = false;
+  try { hiddenBanner = localStorage.getItem("hf_hide_banner") === "1"; } catch (e) {}
+  if (!isStandalone && !hiddenBanner) {
+    var bn = document.getElementById("installBanner");
+    if (bn) bn.classList.remove("hidden");
+  }
+} catch (e) {}
+
+try {
+  var manifestData = {
+    name: "Халяльный лес — 3D",
+    short_name: "Халяльный лес",
+    start_url: String(location.href || "").split("#")[0],
+    display: "standalone",
+    background_color: "#0d1712",
+    theme_color: "#0d1712"
+  };
+  var manifestBlob = new Blob([JSON.stringify(manifestData)], { type: "application/manifest+json" });
+  var manifestLink = document.createElement("link");
+  manifestLink.rel = "manifest";
+  manifestLink.href = URL.createObjectURL(manifestBlob);
+  document.head.appendChild(manifestLink);
+} catch (e) {}
+
+var canvas = document.getElementById("view");
+var ctx = canvas.getContext("2d");
+var W = 320;
+var H = 200;
+function resize() {
+  var scale = 2;
+  W = Math.max(240, Math.floor(window.innerWidth / scale));
+  H = Math.max(180, Math.floor(window.innerHeight / scale));
+  canvas.width = W;
+  canvas.height = H;
+  ctx.imageSmoothingEnabled = false;
+}
+window.addEventListener("resize", resize);
+resize();
+
+var friends = [
+  {
+    id: "reg",
+    name: "Режиссёр",
+    x: -2.2,
+    z: 3.4,
+    coat: "#2e6f95",
+    skin: "#f1c7a5",
+    hair: "#241914",
+    hat: "#c94a38",
+    glasses: false,
+    tapeGiven: false,
+    lines: [
+      "Камера села ровно на финальной сцене. Забирай первую кассету и не потеряй её в кустах.",
+      "Если соберёшь все три части, смонтируем премьеру прямо у костра."
+    ]
+  },
+  {
+    id: "op",
+    name: "Оператор",
+    x: 2.3,
+    z: 3.8,
+    coat: "#6c4f99",
+    skin: "#eac09c",
+    hair: "#3b281c",
+    hat: null,
+    glasses: true,
+    tapeGiven: false,
+    lines: [
+      "Я снимал ёлку двадцать минут, пока понял, что крышку с объектива не снял. Держи вторую кассету.",
+      "Не подходи слишком близко к костру, пиксели поджарятся."
+    ]
+  },
+  {
+    id: "chef",
+    name: "Шашлычник",
+    x: 0.2,
+    z: 5.4,
+    coat: "#3b7a4b",
+    skin: "#e2b28b",
+    hair: "#1a1715",
+    hat: "#2a2d34",
+    glasses: false,
+    tapeGiven: false,
+    lines: [
+      "В Халяльном лесу правило одно: сначала сюжет, потом угли. Вот третья кассета со сценой после титров.",
+      "Все кассеты у тебя — можно звать всех на премьеру!"
+    ]
+  }
+];
+
+var trees = [];
+for (var ti = 0; ti < 24; ti++) {
+  var ang = (ti / 24) * Math.PI * 2;
+  var rad = 7.2 + (ti % 3) * 2.1;
+  trees.push({ x: Math.cos(ang) * rad, z: 3.2 + Math.sin(ang) * rad });
+}
+
+var player = { x: 0, z: 0, yaw: 0 };
+var moveState = { up: false, down: false, left: false, right: false };
+var tapes = 0;
+var activeFriend = null;
+var nearestFriend = null;
+var swipeX = null;
+
+canvas.addEventListener("touchstart", function (e) {
+  if (e.touches.length === 1) swipeX = e.touches[0].clientX;
+}, { passive: true });
+canvas.addEventListener("touchmove", function (e) {
+  if (e.touches.length === 1 && swipeX !== null) {
+    var dx = e.touches[0].clientX - swipeX;
+    swipeX = e.touches[0].clientX;
+    player.yaw += dx * 0.006;
+  }
+}, { passive: true });
+canvas.addEventListener("touchend", function () {
+  swipeX = null;
+});
+
+var padButtons = document.querySelectorAll(".pad-btn");
+for (var pb = 0; pb < padButtons.length; pb++) {
+  (function (btn) {
+    var dir = btn.getAttribute("data-dir");
+    function setDir(val) {
+      moveState[dir] = val;
+      btn.classList.toggle("active", val);
+    }
+    btn.addEventListener("touchstart", function (e) {
+      e.preventDefault();
+      setDir(true);
+    }, { passive: false });
+    btn.addEventListener("touchend", function (e) {
+      e.preventDefault();
+      setDir(false);
+    }, { passive: false });
+    btn.addEventListener("touchcancel", function () { setDir(false); });
+    btn.addEventListener("mousedown", function () { setDir(true); });
+    btn.addEventListener("mouseup", function () { setDir(false); });
+    btn.addEventListener("mouseleave", function () { setDir(false); });
+  })(padButtons[pb]);
+}
+
+function drawFace(g, f, x, y, size) {
+  var p = size / 8;
+  g.fillStyle = f.skin;
+  g.fillRect(x, y, size, size);
+  g.fillStyle = f.hair;
+  g.fillRect(x, y, size, p * 2);
+  if (f.hat) {
+    g.fillStyle = f.hat;
+    g.fillRect(x - p * 0.4, y - p * 0.8, size + p * 0.8, p * 2.2);
+    g.fillRect(x, y + p * 1.2, size + p * 1.2, p * 0.7);
+  }
+  g.fillStyle = "#161616";
+  g.fillRect(x + p * 1.7, y + p * 3.3, p * 1.1, p * 1.1);
+  g.fillRect(x + p * 5.2, y + p * 3.3, p * 1.1, p * 1.1);
+  if (f.glasses) {
+    g.strokeStyle = "#111";
+    g.lineWidth = Math.max(1, p * 0.45);
+    g.strokeRect(x + p * 1.3, y + p * 2.9, p * 2.0, p * 1.8);
+    g.strokeRect(x + p * 4.7, y + p * 2.9, p * 2.0, p * 1.8);
+  }
+  g.fillStyle = "#6e3226";
+  g.fillRect(x + p * 2.6, y + p * 5.9, p * 2.8, p * 0.8);
+}
+
+window.hfTalk = function () {
+  var f = nearestFriend;
+  if (!f) return;
+  activeFriend = f;
+  var box = document.getElementById("dialogBox");
+  var pctx = document.getElementById("portrait").getContext("2d");
+  pctx.clearRect(0, 0, 16, 16);
+  pctx.fillStyle = "#203628";
+  pctx.fillRect(0, 0, 16, 16);
+  drawFace(pctx, f, 2, 2, 12);
+
+  document.getElementById("dialogName").textContent = f.name;
+  var text = f.lines[f.tapeGiven ? 1 : 0];
+  if (!f.tapeGiven) {
+    f.tapeGiven = true;
+    tapes += 1;
+    document.getElementById("hud").textContent = "Кассеты: " + tapes + "/3";
+    if (tapes === 3) {
+      text += " Все 3 кассеты собраны!";
+    }
+  }
+  document.getElementById("dialogText").textContent = text;
+  box.classList.remove("hidden");
+};
+
+window.hfCloseDialog = function () {
+  var box = document.getElementById("dialogBox");
+  if (box) box.classList.add("hidden");
+  activeFriend = null;
+};
+
+var talkBtn = document.getElementById("btnTalk");
+
+function project(wx, wy, wz) {
+  var dx = wx - player.x;
+  var dz = wz - player.z;
+  var cos = Math.cos(-player.yaw);
+  var sin = Math.sin(-player.yaw);
+  var rx = dx * cos - dz * sin;
+  var rz = dx * sin + dz * cos;
+  if (rz < 0.35) return null;
+  var fov = W * 0.82;
+  return {
+    x: W * 0.5 + (rx / rz) * fov,
+    y: H * 0.54 - (wy / rz) * fov,
+    s: fov / rz,
+    z: rz
+  };
+}
+
+var tick = 0;
+function frame() {
+  tick += 1;
+  var speed = 0.065;
+  if (!activeFriend) {
+    var fwd = (moveState.up ? 1 : 0) - (moveState.down ? 1 : 0);
+    var strafe = (moveState.right ? 1 : 0) - (moveState.left ? 1 : 0);
+    var sin = Math.sin(player.yaw);
+    var cos = Math.cos(player.yaw);
+    var nx = player.x + (sin * fwd + cos * strafe) * speed;
+    var nz = player.z + (cos * fwd - sin * strafe) * speed;
+    if (Math.hypot(nx, nz - 3.2) < 6.4) {
+      player.x = nx;
+      player.z = nz;
+    }
+  }
+
+  nearestFriend = null;
+  var bestDist = 2.6;
+  for (var i = 0; i < friends.length; i++) {
+    var d = Math.hypot(friends[i].x - player.x, friends[i].z - player.z);
+    if (d < bestDist) {
+      bestDist = d;
+      nearestFriend = friends[i];
+    }
+  }
+  talkBtn.disabled = !nearestFriend;
+  talkBtn.textContent = nearestFriend ? nearestFriend.name : "Поговорить";
+
+  var horizon = Math.floor(H * 0.54);
+  ctx.fillStyle = "#0b1420";
+  ctx.fillRect(0, 0, W, horizon);
+  ctx.fillStyle = "#f6e27f";
+  ctx.fillRect(Math.floor(W * 0.76), Math.floor(H * 0.14), 16, 16);
+  ctx.fillStyle = "#173021";
+  ctx.fillRect(0, horizon, W, H - horizon);
+
+  var drawList = [];
+  for (var t = 0; t < trees.length; t++) {
+    var tp = project(trees[t].x, 0, trees[t].z);
+    if (tp) drawList.push({ type: "tree", p: tp });
+  }
+  var fireP = project(0, 0, 3.2);
+  if (fireP) drawList.push({ type: "fire", p: fireP });
+  for (var fi = 0; fi < friends.length; fi++) {
+    var fp = project(friends[fi].x, 0, friends[fi].z);
+    if (fp) drawList.push({ type: "friend", f: friends[fi], p: fp });
+  }
+  drawList.sort(function (a, b) { return b.p.z - a.p.z; });
+
+  for (var j = 0; j < drawList.length; j++) {
+    var item = drawList[j];
+    var p = item.p;
+    if (item.type === "tree") {
+      var tw = Math.max(4, p.s * 0.28);
+      var th = Math.max(8, p.s * 0.9);
+      ctx.fillStyle = "#4b2e1b";
+      ctx.fillRect(p.x - tw * 0.5, p.y - th * 0.35, tw, th * 0.45);
+      ctx.fillStyle = "#1f5a38";
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - p.s * 2.1);
+      ctx.lineTo(p.x - p.s * 0.85, p.y - th * 0.25);
+      ctx.lineTo(p.x + p.s * 0.85, p.y - th * 0.25);
+      ctx.closePath();
+      ctx.fill();
+    } else if (item.type === "fire") {
+      var r = Math.max(4, p.s * 0.32);
+      var flick = ((tick >> 2) % 3) * (r * 0.18);
+      ctx.fillStyle = "#5c3820";
+      ctx.fillRect(p.x - r, p.y - r * 0.25, r * 2, r * 0.35);
+      ctx.fillStyle = "#ff7b1c";
+      ctx.fillRect(p.x - r * 0.65, p.y - r * 1.1 - flick, r * 1.3, r + flick);
+      ctx.fillStyle = "#ffe66d";
+      ctx.fillRect(p.x - r * 0.35, p.y - r * 0.7 - flick * 0.5, r * 0.7, r * 0.65);
+    } else {
+      var f = item.f;
+      var bodyW = Math.max(6, p.s * 0.56);
+      var bodyH = Math.max(8, p.s * 0.78);
+      var headS = Math.max(6, p.s * 0.52);
+      var bob = Math.sin(tick * 0.08 + f.x) * (p.s * 0.03);
+      ctx.fillStyle = f.coat;
+      ctx.fillRect(p.x - bodyW * 0.5, p.y - bodyH + bob, bodyW, bodyH);
+      drawFace(ctx, f, p.x - headS * 0.5, p.y - bodyH - headS * 0.96 + bob, headS);
+      if (!f.tapeGiven) {
+        ctx.fillStyle = "#ffe66d";
+        ctx.fillRect(p.x - 2, p.y - bodyH - headS * 1.45 + bob, 4, 6);
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
