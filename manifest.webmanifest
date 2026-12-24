@@ -1,0 +1,20 @@
+{
+  "id": "/halal-forest/",
+  "name": "Халяльный лес — 3D",
+  "short_name": "Халяльный лес",
+  "description": "Ночная поляна, костёр, друзья с пиксельными лицами и три потерянные кассеты.",
+  "start_url": "/halal-forest/",
+  "scope": "/halal-forest/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1712",
+  "theme_color": "#0d1712",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
