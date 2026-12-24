@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Халяльный лес — 3D</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0d1712;
+    color: #f3f7ee;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  canvas#view {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+  button {
+    touch-action: manipulation;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .topbar {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    z-index: 50;
+    pointer-events: none;
+  }
+  .pill {
+    pointer-events: auto;
+    background: rgba(12, 23, 17, 0.86);
+    border: 2px solid #598c66;
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #e8f5df;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+  }
+  .pill-btn {
+    background: rgba(25, 48, 34, 0.95);
+    border-color: #8fd18b;
+  }
+  .pill-btn:active {
+    transform: translateY(1px);
+  }
+  .controls {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    padding: 0 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .stick-zone {
+    pointer-events: auto;
+    width: 118px;
+    height: 118px;
+    border-radius: 50%;
+    background: rgba(12, 24, 17, 0.55);
+    border: 2px solid rgba(143, 209, 139, 0.65);
+    position: relative;
+    touch-action: none;
+  }
+  .stick-knob {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #8fd18b;
+    border: 3px solid #13261b;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+  }
+  .talk-btn {
+    pointer-events: auto;
+    min-width: 126px;
+    height: 60px;
+    padding: 0 18px;
+    border-radius: 16px;
+    border: 3px solid #ffe082;
+    background: #234730;
+    color: #fff6d1;
+    font-size: 16px;
+    font-weight: 800;
+    box-shadow: 0 4px 0 #0c1911;
+    opacity: 0.48;
+  }
+  .talk-btn.ready {
+    opacity: 1;
+    background: #2e663f;
+  }
+  .talk-btn:active {
+    transform: translateY(2px);
+  }
+  .dialog-box {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    background: rgba(10, 19, 14, 0.96);
+    border: 3px solid #8fd18b;
+    border-radius: 16px;
+    padding: 12px;
+    z-index: 30;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+    display: none;
+  }
+  .dialog-box.open {
+    display: block;
+  }
+  .dialog-head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  canvas#portrait {
+    width: 68px;
+    height: 68px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    border: 2px solid #ffe082;
+    background: #172b20;
+    image-rendering: pixelated;
+  }
+  .dialog-speaker {
+    font-size: 16px;
+    font-weight: 800;
+    color: #ffe082;
+    margin-bottom: 4px;
+  }
+  .dialog-text {
+    font-size: 14px;
+    line-height: 1.4;
+    color: #f3f7ee;
+  }
+  .dialog-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .choice-btn {
+    width: 100%;
+    text-align: left;
+    padding: 11px 12px;
+    border-radius: 10px;
+    border: 2px solid #598c66;
+    background: #193223;
+    color: #eef8e8;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .choice-btn:active {
+    background: #285239;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: radial-gradient(circle at top, rgba(29, 59, 39, 0.93), rgba(9, 17, 13, 0.97));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 24px;
+  }
+  .overlay.hidden {
+    display: none;
+  }
+  .title-tag {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #ffe082;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 32px;
+    line-height: 1.1;
+    margin-bottom: 12px;
+    color: #b7f2a8;
+    text-shadow: 0 4px 0 #102418;
+  }
+  .subtitle {
+    max-width: 330px;
+    font-size: 15px;
+    line-height: 1.45;
+    color: #dcead5;
+    margin-bottom: 22px;
+  }
+  .menu-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 260px;
+  }
+  .main-btn {
+    padding: 14px 20px;
+    border-radius: 14px;
+    border: 3px solid #ffe082;
+    background: #8fd18b;
+    color: #0b1b11;
+    font-size: 17px;
+    font-weight: 900;
+    box-shadow: 0 4px 0 #142c1d;
+  }
+  .sec-btn {
+    padding: 11px 16px;
+    border-radius: 12px;
+    border: 2px solid #6ba377;
+    background: rgba(20, 40, 28, 0.92);
+    color: #e6f5de;
+    font-size: 14px;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="pill" id="questPill">Кассеты: 0 / 3</div>
+  <button class="pill pill-btn" id="downloadTopBtn" type="button">Скачать</button>
+</div>
+
+<canvas id="view"></canvas>
+
+<div class="controls" id="controls">
+  <div class="stick-zone" id="stickZone">
+    <div class="stick-knob" id="stickKnob"></div>
+  </div>
+  <button class="talk-btn" id="talkBtn" type="button">Говорить</button>
+</div>
+
+<div class="dialog-box" id="dialogBox">
+  <div class="dialog-head">
+    <canvas id="portrait" width="16" height="16"></canvas>
+    <div>
+      <div class="dialog-speaker" id="dialogSpeaker">Друг</div>
+      <div class="dialog-text" id="dialogText">...</div>
+    </div>
+  </div>
+  <div class="dialog-choices" id="dialogChoices"></div>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <div class="title-tag">Эпизод 1 · Режиссёрская версия</div>
+  <h1>Халяльный лес</h1>
+  <p class="subtitle">Ночная поляна, костёр и три пропавшие кассеты с вашими «фильмами». Подходи к друзьям — лица видны в 3D и крупно в диалоге.</p>
+  <div class="menu-btns">
+    <button class="main-btn" id="playBtn" type="button">Начать съёмку</button>
+    <button class="sec-btn" id="downloadMenuBtn" type="button">Скачать файл игры</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const FRIENDS = [
+    {
+      id: "oper",
+      name: "Оператор",
+      role: "держит камеру боком",
+      x: -2.4,
+      z: 3.1,
+      skin: "#f2c6a0",
+      hair: "#241914",
+      shirt: "#2d6ea3",
+      accent: "#ffe082",
+      glasses: true,
+      cap: true,
+      mood: "smirk",
+      talked: false,
+      lines: [
+        {
+          text: "Тихо, мотор! Я полчаса снимал «Халяльный лес: Часть 1», пока не понял, что крышка на объективе.",
+          choices: [
+            { label: "Скажи, что это артхаус", next: 1 },
+            { label: "Отдавай кассету сюда", next: 2 }
+          ]
+        },
+        {
+          text: "Гениально. Назовём это «Чёрный квадрат у мангала». Держи первую кассету!",
+          giveTape: true
+        },
+        {
+          text: "Ладно, только в титрах напиши, что я гений света. Забирай кассету!",
+          giveTape: true
+        }
+      ]
+    },
+    {
+      id: "scen",
+      name: "Сценарист",
+      role: "придумывает плот-твисты",
+      x: 2.6,
+      z: 3.6,
+      skin: "#ecc098",
+      hair: "#5c341d",
+      shirt: "#9e3b33",
+      accent: "#b7f2a8",
+      glasses: false,
+      cap: false,
+      mood: "shock",
+      talked: false,
+      lines: [
+        {
+          text: "Срочный плот-твист! По сюжету ёлка слева — это наш продюсер под прикрытием.",
+          choices: [
+            { label: "Она хотя бы гонорар платит?", next: 1 },
+            { label: "Давай вторую кассету, Тарантино", next: 2 }
+          ]
+        },
+        {
+          text: "Только шишками и моральной поддержкой. Зато дубль огонь — держи кассету!",
+          giveTape: true
+        },
+        {
+          text: "Уважение принято! Вторая кассета твоя, осталось забрать третью.",
+          giveTape: true
+        }
+      ]
+    },
+    {
+      id: "kebab",
+      name: "Главный актёр",
+      role: "отвечает за перекус",
+      x: 0.2,
+      z: 5.8,
+      skin: "#e3b289",
+      hair: "#19191c",
+      shirt: "#3e7a48",
+      accent: "#ffcf70",
+      glasses: false,
+      cap: true,
+      mood: "happy",
+      talked: false,
+      lines: [
+        {
+          text: "Я репетировал монолог про смысл жизни, но случайно съел весь реквизит.",
+          choices: [
+            { label: "Настоящий метод Станиславского", next: 1 },
+            { label: "Где финальная кассета?", next: 2 }
+          ]
+        },
+        {
+          text: "Вот сразу видно человека культуры! Держи третью кассету в монтаж.",
+          giveTape: true
+        },
+        {
+          text: "В кармане куртки, не помялась. Забирай — премьера века спасена!",
+          giveTape: true
+        }
+      ]
+    }
+  ];
+
+  function createFaceCanvas(ch, mood) {
+    const c = document.createElement("canvas");
+    c.width = 16;
+    c.height = 16;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+
+    g.fillStyle = ch.skin;
+    g.fillRect(2, 2, 12, 12);
+    g.fillStyle = "rgba(0,0,0,0.14)";
+    g.fillRect(2, 13, 12, 1);
+    g.fillRect(2, 2, 1, 12);
+    g.fillRect(13, 2, 1, 12);
+
+    g.fillStyle = ch.hair;
+    g.fillRect(1, 1, 14, 4);
+    g.fillRect(1, 4, 2, 5);
+    g.fillRect(13, 4, 2, 5);
+    if (ch.cap) {
+      g.fillStyle = ch.accent;
+      g.fillRect(1, 0, 14, 4);
+      g.fillStyle = "#1b241e";
+      g.fillRect(2, 4, 12, 1);
+    }
+
+    g.fillStyle = ch.hair;
+    if (mood === "shock") {
+      g.fillRect(4, 5, 3, 1);
+      g.fillRect(9, 5, 3, 1);
+    } else if (mood === "smirk") {
+      g.fillRect(4, 6, 3, 1);
+      g.fillRect(9, 5, 3, 1);
+    } else {
+      g.fillRect(4, 6, 3, 1);
+      g.fillRect(9, 6, 3, 1);
+    }
+
+    g.fillStyle = "#ffffff";
+    g.fillRect(4, 7, 3, 2);
+    g.fillRect(9, 7, 3, 2);
+    g.fillStyle = "#121518";
+    g.fillRect(5, 7, 2, 2);
+    g.fillRect(10, 7, 2, 2);
+
+    if (ch.glasses) {
+      g.fillStyle = "#172026";
+      g.fillRect(3, 7, 5, 1);
+      g.fillRect(8, 7, 5, 1);
+      g.fillRect(3, 9, 5, 1);
+      g.fillRect(8, 9, 5, 1);
+      g.fillRect(7, 8, 2, 1);
+    }
+
+    g.fillStyle = "rgba(110, 62, 42, 0.35)";
+    g.fillRect(7, 9, 2, 2);
+
+    g.fillStyle = "#4a1e1b";
+    if (mood === "shock") {
+      g.fillRect(7, 11, 2, 2);
+    } else if (mood === "smirk") {
+      g.fillRect(6, 12, 4, 1);
+      g.fillRect(10, 11, 1, 1);
+    } else {
+      g.fillRect(5, 11, 1, 1);
+      g.fillRect(6, 12, 4, 1);
+      g.fillRect(10, 11, 1, 1);
+    }
+    return c;
+  }
+
+  for (const f of FRIENDS) {
+    f.faceTex = createFaceCanvas(f, f.mood);
+  }
+
+  const TREES = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const dist = 7.4 + (i % 3) * 2.1;
+    TREES.push({
+      x: Math.cos(a) * dist,
+      z: Math.sin(a) * dist + 3.4,
+      scale: 0.9 + (i % 4) * 0.16
+    });
+  }
+
+  const canvas = document.getElementById("view");
+  const ctx = canvas.getContext("2d");
+  const portraitCanvas = document.getElementById("portrait");
+  const pCtx = portraitCanvas.getContext("2d");
+  pCtx.imageSmoothingEnabled = false;
+
+  const questPill = document.getElementById("questPill");
+  const talkBtn = document.getElementById("talkBtn");
+  const stickZone = document.getElementById("stickZone");
+  const stickKnob = document.getElementById("stickKnob");
+  const dialogBox = document.getElementById("dialogBox");
+  const dialogSpeaker = document.getElementById("dialogSpeaker");
+  const dialogText = document.getElementById("dialogText");
+  const dialogChoices = document.getElementById("dialogChoices");
+  const startOverlay = document.getElementById("startOverlay");
+  const playBtn = document.getElementById("playBtn");
+  const downloadTopBtn = document.getElementById("downloadTopBtn");
+  const downloadMenuBtn = document.getElementById("downloadMenuBtn");
+
+  // Надёжная привязка нажатий для мобильных браузеров и WebView
+  function bindTap(el, handler) {
+    let lastTouch = 0;
+    el.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      lastTouch = Date.now();
+      handler(e);
+    }, { passive: false });
+    el.addEventListener("click", (e) => {
+      if (Date.now() - lastTouch < 450) return;
+      handler(e);
+    });
+  }
+
+  let viewW = 360;
+  let viewH = 640;
+
+  function resize() {
+    const targetH = 360;
+    const aspect = Math.max(0.45, Math.min(2.2, window.innerWidth / Math.max(1, window.innerHeight)));
+    viewH = targetH;
+    viewW = Math.round(targetH * aspect);
+    canvas.width = viewW;
+    canvas.height = viewH;
+    ctx.imageSmoothingEnabled = false;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const player = { x: 0, z: -0.8, yaw: 0 };
+  let started = false;
+  let activeFriend = null;
+  let tapesCollected = 0;
+
+  let stickId = null;
+  let stickX = 0;
+  let stickY = 0;
+
+  function updateStick(clientX, clientY) {
+    const rect = stickZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.34;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const len = Math.hypot(dx, dy);
+    if (len > maxR) {
+      dx = (dx / len) * maxR;
+      dy = (dy / len) * maxR;
+    }
+    stickX = dx / maxR;
+    stickY = dy / maxR;
+    stickKnob.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
+  }
+
+  stickZone.addEventListener("pointerdown", (e) => {
+    stickId = e.pointerId;
+    if (stickZone.setPointerCapture) {
+      try { stickZone.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    updateStick(e.clientX, e.clientY);
+  });
+  stickZone.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== stickId) return;
+    updateStick(e.clientX, e.clientY);
+  });
+  function releaseStick(e) {
+    if (e.pointerId !== stickId) return;
+    stickId = null;
+    stickX = 0;
+    stickY = 0;
+    stickKnob.style.transform = "translate(-50%, -50%)";
+  }
+  stickZone.addEventListener("pointerup", releaseStick);
+  stickZone.addEventListener("pointercancel", releaseStick);
+
+  let lookId = null;
+  let lastLookX = 0;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!started || activeFriend) return;
+    lookId = e.pointerId;
+    lastLookX = e.clientX;
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== lookId || activeFriend) return;
+    const dx = e.clientX - lastLookX;
+    lastLookX = e.clientX;
+    player.yaw += dx * 0.0055;
+  });
+  window.addEventListener("pointerup", (e) => {
+    if (e.pointerId === lookId) lookId = null;
+  });
+  window.addEventListener("pointercancel", (e) => {
+    if (e.pointerId === lookId) lookId = null;
+  });
+
+  function downloadGameFile() {
+    const source = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+    const blob = new Blob([source], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "index.html";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  bindTap(downloadTopBtn, downloadGameFile);
+  bindTap(downloadMenuBtn, downloadGameFile);
+
+  bindTap(playBtn, () => {
+    started = true;
+    startOverlay.classList.add("hidden");
+  });
+
+  function updateQuestHud() {
+    if (tapesCollected >= FRIENDS.length) {
+      questPill.textContent = "Все 3 кассеты собраны!";
+    } else {
+      questPill.textContent = `Кассеты: ${tapesCollected} / ${FRIENDS.length}`;
+    }
+  }
+
+  function findNearestFriend() {
+    let best = null;
+    let bestDist = 2.65;
+    for (const f of FRIENDS) {
+      const d = Math.hypot(f.x - player.x, f.z - player.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  function renderDialogNode(friend, nodeIndex) {
+    const node = friend.lines[nodeIndex];
+    dialogSpeaker.textContent = `${friend.name} (${friend.role})`;
+    dialogText.textContent = node.text;
+    pCtx.clearRect(0, 0, 16, 16);
+    pCtx.drawImage(friend.faceTex, 0, 0);
+
+    dialogChoices.innerHTML = "";
+    if (node.giveTape && !friend.talked) {
+      friend.talked = true;
+      tapesCollected += 1;
+      updateQuestHud();
+    }
+
+    if (node.choices) {
+      for (const ch of node.choices) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "choice-btn";
+        b.textContent = ch.label;
+        bindTap(b, () => renderDialogNode(friend, ch.next));
+        dialogChoices.appendChild(b);
+      }
+    } else {
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "choice-btn";
+      closeBtn.textContent = tapesCollected >= FRIENDS.length
+        ? "Финал: запускаем премьеру!"
+        : "Закрыть и идти дальше";
+      bindTap(closeBtn, () => {
+        if (tapesCollected >= FRIENDS.length && !friend.shownFinale) {
+          friend.shownFinale = true;
+          dialogSpeaker.textContent = "Премьера «Халяльного леса»";
+          dialogText.textContent = "Все три кассеты в сборе! Фильм получился кривым, громким и абсолютно легендарным. Можно дописывать новые сцены прямо в index.html.";
+          dialogChoices.innerHTML = "";
+          const doneBtn = document.createElement("button");
+          doneBtn.type = "button";
+          doneBtn.className = "choice-btn";
+          doneBtn.textContent = "Продолжить гулять по лесу";
+          bindTap(doneBtn, () => {
+            activeFriend = null;
+            dialogBox.classList.remove("open");
+          });
+          dialogChoices.appendChild(doneBtn);
+          return;
+        }
+        activeFriend = null;
+        dialogBox.classList.remove("open");
+      });
+      dialogChoices.appendChild(closeBtn);
+    }
+  }
+
+  bindTap(talkBtn, () => {
+    if (!started || activeFriend) return;
+    const near = findNearestFriend();
+    if (!near) return;
+    activeFriend = near;
+    dialogBox.classList.add("open");
+    renderDialogNode(near, near.talked ? 1 : 0);
+  });
+
+  function project(wx, wy, wz) {
+    const dx = wx - player.x;
+    const dz = wz - player.z;
+    const cos = Math.cos(player.yaw);
+    const sin = Math.sin(player.yaw);
+    const rx = dx * cos - dz * sin;
+    const rz = dx * sin + dz * cos;
+    if (rz <= 0.35) return null;
+    const fov = viewH * 0.92;
+    const camY = 1.28;
+    const sx = viewW * 0.5 + (rx / rz) * fov;
+    const sy = viewH * 0.52 - ((wy - camY) / rz) * fov;
+    return { x: sx, y: sy, z: rz, scale: fov / rz };
+  }
+
+  function drawScene(t) {
+    ctx.fillStyle = "#102119";
+    ctx.fillRect(0, 0, viewW, viewH * 0.52);
+
+    ctx.fillStyle = "#d9f2cc";
+    for (let i = 0; i < 28; i++) {
+      const sx = ((i * 73 - player.yaw * 130) % viewW + viewW) % viewW;
+      const sy = 12 + (i * 29) % Math.floor(viewH * 0.36);
+      ctx.fillRect(Math.floor(sx), Math.floor(sy), 2, 2);
+    }
+
+    ctx.fillStyle = "#1a3322";
+    ctx.fillRect(0, viewH * 0.52, viewW, viewH * 0.48);
+
+    const drawables = [{ kind: "fire", x: 0, z: 3.1 }];
+    for (const tr of TREES) {
+      drawables.push({ kind: "tree", x: tr.x, z: tr.z, scale: tr.scale });
+    }
+    for (const f of FRIENDS) {
+      drawables.push({ kind: "friend", x: f.x, z: f.z, friend: f });
+    }
+
+    const projected = [];
+    for (const item of drawables) {
+      const p = project(item.x, 0, item.z);
+      if (p) projected.push({ item, p });
+    }
+    projected.sort((a, b) => b.p.z - a.p.z);
+
+    for (const { item, p } of projected) {
+      const s = p.scale;
+      if (item.kind === "tree") {
+        const sc = s * item.scale;
+        ctx.fillStyle = "#4d3221";
+        ctx.fillRect(Math.round(p.x - sc * 0.14), Math.round(p.y - sc * 0.9), Math.round(sc * 0.28), Math.round(sc * 0.9));
+        ctx.fillStyle = "#214d31";
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - sc * 3.1);
+        ctx.lineTo(p.x - sc * 0.95, p.y - sc * 0.85);
+        ctx.lineTo(p.x + sc * 0.95, p.y - sc * 0.85);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#2b633f";
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - sc * 3.6);
+        ctx.lineTo(p.x - sc * 0.72, p.y - sc * 1.75);
+        ctx.lineTo(p.x + sc * 0.72, p.y - sc * 1.75);
+        ctx.closePath();
+        ctx.fill();
+      } else if (item.kind === "fire") {
+        const flicker = Math.sin(t * 14) * 0.08;
+        ctx.fillStyle = "#5c3b24";
+        ctx.fillRect(Math.round(p.x - s * 0.35), Math.round(p.y - s * 0.12), Math.round(s * 0.7), Math.round(s * 0.12));
+        ctx.fillStyle = "#ff8a2b";
+        ctx.fillRect(Math.round(p.x - s * 0.22), Math.round(p.y - s * (0.58 + flicker)), Math.round(s * 0.44), Math.round(s * (0.48 + flicker)));
+        ctx.fillStyle = "#ffe082";
+        ctx.fillRect(Math.round(p.x - s * 0.11), Math.round(p.y - s * (0.42 + flicker * 0.7)), Math.round(s * 0.22), Math.round(s * (0.32 + flicker * 0.7)));
+      } else if (item.kind === "friend") {
+        const f = item.friend;
+        const bob = Math.sin(t * 3 + f.x) * 0.03;
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.fillRect(Math.round(p.x - s * 0.34), Math.round(p.y - s * 0.05), Math.round(s * 0.68), Math.round(s * 0.1));
+        ctx.fillStyle = "#222b36";
+        ctx.fillRect(Math.round(p.x - s * 0.22), Math.round(p.y - s * 0.55), Math.round(s * 0.18), Math.round(s * 0.55));
+        ctx.fillRect(Math.round(p.x + s * 0.04), Math.round(p.y - s * 0.55), Math.round(s * 0.18), Math.round(s * 0.55));
+        ctx.fillStyle = f.shirt;
+        ctx.fillRect(Math.round(p.x - s * 0.28), Math.round(p.y - s * (1.2 + bob)), Math.round(s * 0.56), Math.round(s * 0.66));
+        const headSize = Math.max(8, Math.round(s * 0.58));
+        const headX = Math.round(p.x - headSize / 2);
+        const headY = Math.round(p.y - s * (1.2 + bob) - headSize);
+        ctx.drawImage(f.faceTex, headX, headY, headSize, headSize);
+
+        if (s > 36) {
+          ctx.fillStyle = f.talked ? "#b7f2a8" : "#ffe082";
+          ctx.font = `bold ${Math.max(8, Math.min(13, Math.round(s * 0.15)))}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillText(f.talked ? f.name : `${f.name} [!]`, Math.round(p.x), headY - 4);
+        }
+      }
+    }
+  }
+
+  let prev = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - prev) / 1000);
+    prev = now;
+
+    if (started && !activeFriend) {
+      const speed = 3.2;
+      const forward = -stickY;
+      const strafe = stickX;
+      const sin = Math.sin(player.yaw);
+      const cos = Math.cos(player.yaw);
+      const nx = player.x + (sin * forward + cos * strafe) * speed * dt;
+      const nz = player.z + (cos * forward - sin * strafe) * speed * dt;
+      const distFromCenter = Math.hypot(nx, nz - 3.1);
+      if (distFromCenter < 6.4 && distFromCenter > 0.85) {
+        player.x = nx;
+        player.z = nz;
+      }
+    }
+
+    const near = started && !activeFriend ? findNearestFriend() : null;
+    if (near) {
+      talkBtn.classList.add("ready");
+      talkBtn.textContent = `К: ${near.name}`;
+    } else {
+      talkBtn.classList.remove("ready");
+      talkBtn.textContent = "Говорить";
+    }
+
+    drawScene(now / 1000);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
